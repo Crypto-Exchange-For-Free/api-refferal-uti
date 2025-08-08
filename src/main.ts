@@ -1,0 +1,38 @@
+import { Logger } from '@nestjs/common';
+import { NestFactory } from '@nestjs/core';
+import { SwaggerModule, DocumentBuilder } from '@nestjs/swagger';
+import { AppModule } from './app.module';
+import { I18nValidationExceptionFilter, I18nValidationPipe } from 'nestjs-i18n';
+
+async function bootstrap() {
+  const isDev = process.env.STAGE === 'dev';
+  const app = await NestFactory.create(AppModule);
+
+  app.enableCors();
+  app.setGlobalPrefix('/api');
+  app.useGlobalPipes(new I18nValidationPipe());
+  app.useGlobalFilters(new I18nValidationExceptionFilter());
+
+  const swaggerConfig = new DocumentBuilder()
+    .setTitle('Referral API')
+    .addServer(isDev ? '' : '/api/v2/referral')
+    .build();
+
+  const document = SwaggerModule.createDocument(app, swaggerConfig, {
+    ignoreGlobalPrefix: !isDev,
+  });
+
+  SwaggerModule.setup('/api/docs', app, document);
+
+  const logger = app.get(Logger);
+
+  await app.listen(process.env.PORT, () => {
+    logger.log(`
+      ################################################
+      ☕️  Server listening on port: ${process.env.PORT || 4000}
+      🍀 Swagger: http://localhost:${process.env.PORT || 4000}/api/docs
+      ################################################
+    `);
+  });
+}
+bootstrap();

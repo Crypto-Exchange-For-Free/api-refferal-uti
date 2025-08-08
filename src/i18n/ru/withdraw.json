@@ -1,0 +1,7 @@
+{
+  "withdraw-success-title": "Вывод успешен",
+  "withdraw-success-message": "Ваш запрос на вывод средств успешно отправлен.",
+  "withdraw-limit-title": "Достигнут лимит на снятие средств",
+  "peatio-withdraw-failed": "Не удалось выполнить вывод",
+  "unsufficient-eth-balance": "недостаточно eth на балансе для оплаты комиссии eth"
+}

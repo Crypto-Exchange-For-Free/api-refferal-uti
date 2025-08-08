@@ -1,0 +1,5 @@
+{
+  "missing-otp": "OTP отсутствует",
+  "invalid-otp": "OTP недействителен",
+  "missing-uid": "UID отсутствует"
+}

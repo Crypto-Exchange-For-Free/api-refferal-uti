@@ -1,0 +1,5 @@
+{
+  "missing-otp": "OTP is missing",
+  "invalid-otp": "OTP is invalid",
+  "missing-uid": "UID is missing"
+}

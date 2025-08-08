@@ -1,0 +1,131 @@
+#!groovy
+
+pipeline {
+    agent any
+
+    environment {
+        SERVER_NAME = 'DEV-server'
+        SERVER_IP = credentials('server-ip')
+        SERVER_USERNAME = credentials('server-username')
+        SERVER_PASSWORD = credentials('server-password')
+        GIT_USERNAME = credentials('github-username')
+        GIT_TOKEN = credentials('github-token')
+        GITHUB_REPO_URL = 'github.com/utitrade/api-refferal.git'
+        REPO_NAME = 'api-referral-jenkins-autobuild'
+        APP_PATH = '/home/app'
+        API_REFFERAL_PATH = "${APP_PATH}/${REPO_NAME}"
+        OPENDAX_PATH = "${APP_PATH}/opendax-new"
+        COMMIT_HASH = sh(script: 'git rev-parse --short HEAD', returnStdout: true).trim()
+    }
+
+    options {
+        timeout(time: 1, unit: 'HOURS')
+    }
+
+    stages {
+        stage('Clone repository') {
+            steps {
+                script {
+                    sshCommand remote: [
+                        name: "${env.SERVER_NAME}",
+                        host: "${env.SERVER_IP}",
+                        user: "${env.SERVER_USERNAME}",
+                        password: "${env.SERVER_PASSWORD}",
+                        allowAnyHosts: true
+                    ], command: """
+                        cd "${env.APP_PATH}" &&
+                        rm -rf "${env.REPO_NAME}" &&
+                        git clone "https://${env.GIT_USERNAME}:${env.GIT_TOKEN}@${env.GITHUB_REPO_URL}" "${env.REPO_NAME}"
+                    """
+                }
+            }
+        }
+
+        stage('Checkout to main branch') {
+            steps {
+                script {
+                    sshCommand remote: [
+                        name: "${env.SERVER_NAME}",
+                        host: "${env.SERVER_IP}",
+                        user: "${env.SERVER_USERNAME}",
+                        password: "${env.SERVER_PASSWORD}",
+                        allowAnyHosts: true
+                    ], command: """
+                        cd "${env.API_REFFERAL_PATH}" &&
+                        git checkout main
+                    """
+                }
+            }
+        }
+
+        stage('Pull latest changes') {
+            steps {
+                script {
+                    sshCommand remote: [
+                        name: "${env.SERVER_NAME}",
+                        host: "${env.SERVER_IP}",
+                        user: "${env.SERVER_USERNAME}",
+                        password: "${env.SERVER_PASSWORD}",
+                        allowAnyHosts: true
+                    ], command: """
+                        cd "${env.API_REFFERAL_PATH}" &&
+                        git pull origin main
+                    """
+                }
+            }
+        }
+
+        stage('Build docker image') {
+            steps {
+                script {
+                    sshCommand remote: [
+                        name: "${env.SERVER_NAME}",
+                        host: "${env.SERVER_IP}",
+                        user: "${env.SERVER_USERNAME}",
+                        password: "${env.SERVER_PASSWORD}",
+                        allowAnyHosts: true
+                    ], command: """
+                        cd "${env.API_REFFERAL_PATH}" &&
+                        docker build -t automation/api-referral-test:${env.COMMIT_HASH} .
+                    """
+                }
+            }
+        }
+
+        stage('Replace api-referral tag in opendax') {
+            steps {
+                script {
+                    sshCommand remote: [
+                        name: "${env.SERVER_NAME}",
+                        host: "${env.SERVER_IP}",
+                        user: "${env.SERVER_USERNAME}",
+                        password: "${env.SERVER_PASSWORD}",
+                        allowAnyHosts: true
+                    ], command: """
+                        cd "${env.OPENDAX_PATH}" &&
+                        sed -i "s|referral:.*|referral: automation/api-referral-test:${env.COMMIT_HASH}|g" ${env.OPENDAX_PATH}/config/utils.yml
+                        echo "Gift tag replaced successfully!"
+                    """
+                }
+            }
+        }
+
+        stage('Restart opendax') {
+            steps {
+                script {
+                    sshCommand remote: [
+                        name: "${env.SERVER_NAME}",
+                        host: "${env.SERVER_IP}",
+                        user: "${env.SERVER_USERNAME}",
+                        password: "${env.SERVER_PASSWORD}",
+                        allowAnyHosts: true
+                    ], command: """
+                        cd "${env.OPENDAX_PATH}" &&
+                        rake render:config && docker-compose up -Vd referral &&
+                        su app -c 'rake render:config && docker-compose up -Vd referral'
+                    """
+                }
+            }
+        }
+    }
+}
